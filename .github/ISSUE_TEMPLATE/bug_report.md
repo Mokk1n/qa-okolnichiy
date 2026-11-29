@@ -3,6 +3,8 @@ name: Bug report
 about: Course bug report template (Quality Engineering and Testing of Computer Systems)
 title: "[Area] What is wrong — where (condition, if relevant)"
 labels: bug
+assignees: ''
+
 ---
 
 **Environment:** version and URL; browser and version; OS; date and time (UTC)
