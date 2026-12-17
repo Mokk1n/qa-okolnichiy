@@ -1,0 +1,101 @@
+Run: 2026-12-12 15:28, v5 (https://api.practicesoftwaretesting.com), Newman 6.2.3
+newman
+
+PR4 Variant 2 Categories and filters
+
+→ SETUP Category IDs and preconditions PRE-1, PRE-2
+  GET https://api.practicesoftwaretesting.com/categories/tree [200 OK, 831B, 306ms]
+  √  SETUP: status code is 200
+  √  SETUP: IDs of Hand Tools, Power Tools, Other, Hammer, Screwdriver and Drill are received
+  √  SETUP: derived id 01M9N5E2A1JCP8R6Z5GXZZZZZZ is absent from the category tree
+  ┌
+  │ 'PRE-1 (Hand Tools contains Chisels and Measures): met
+  │ ; Hand Tools children: Hammer, Hand Saw, Wrench, Screw
+  │ driver, Pliers, Chisels, Measures'
+  │ 'PRE-2 (Other contains Tool Belts, Storage Solutions, 
+  │ Workbench, Safety Gear, Fasteners): met; Other childre
+  │ n: Tool Belts, Storage Solutions, Workbench, Safety Ge
+  │ ar, Fasteners'
+  └
+
+→ TC-10 The category tree shows roots with their children
+  GET https://api.practicesoftwaretesting.com/categories/tree [200 OK, 831B, 240ms]
+  √  Status code is 200
+  √  Roots Hand Tools, Power Tools and Other are present with parent_id null
+  √  Power Tools children: Grinder, Sander, Saw, Drill, each with parent_id of Power Tools
+  √  Hand Tools children: Hammer, Hand Saw, Wrench, Screwdriver, Pliers, Chisels, Measures, each with parent_id of Hand Tools
+  √  Other children: Tool Belts, Storage Solutions, Workbench, Safety Gear, Fasteners, each with parent_id of Other
+
+→ TC-09 The Hand Tools subtree contains all Hand Tools subcategories
+  GET https://api.practicesoftwaretesting.com/categories/tree/01M9N5E2A1JCP8R6Z5GXFD5F51 [200 OK, 655B, 228ms]
+  √  Status code is 200
+  √  The category is Hand Tools with parent_id null
+  √  Children include Hammer, Hand Saw, Wrench, Screwdriver, Pliers, Chisels, Measures
+  √  Every child has parent_id of Hand Tools; no children of Power Tools or Other
+  √  Response matches the own category schema
+
+→ TC-14 New in PR 4 The Power Tools subtree contains only its subcategories
+  GET https://api.practicesoftwaretesting.com/categories/tree/01M9N5E2A1JCP8R6Z5GXFD5F52 [200 OK, 600B, 175ms]
+  √  Status code is 200
+  √  The category is Power Tools with parent_id null
+  √  Children include Grinder, Sander, Saw, Drill, each with parent_id of Power Tools
+  √  Response matches the own category schema
+
+→ TC-02 One checked subcategory narrows the list to its products
+  GET https://api.practicesoftwaretesting.com/products?by_category=01M9N5E2AJ22VN3CDS68TQFBP6 [200 OK, 3.88kB, 239ms]
+  √  Status code is 200
+  √  total is 7 (oracle: v5)
+  √  Every product belongs to Hammer
+  √  Products are the 7 hammers of D2 (oracle: v5)
+
+→ TC-03 Two checked subcategories show the union of their products
+  GET https://api.practicesoftwaretesting.com/products?by_category=01M9N5E2AJ22VN3CDS68TQFBP6,01M9N5E2AJ22VN3CDS68TQFBP9 [200 OK, 4.81kB, 248ms]
+  √  Status code is 200
+  √  total is 9 = 7 Hammer + 2 Screwdriver (oracle: v5)
+  √  Every product belongs to Hammer or Screwdriver; both are present
+  √  Products are the D2 hammers plus Phillips Screwdriver and Mini Screwdriver (oracle: v5)
+
+→ TC-08 The child category Drill filters the product list
+  GET https://api.practicesoftwaretesting.com/products?by_category=01M9N5E2AJ22VN3CDS68TQFBPG [200 OK, 2.96kB, 270ms]
+  √  Status code is 200
+  √  total is 4 (oracle: v5)
+  √  Every product belongs to Drill
+  √  Products are Cordless Drill 20V, 24V, 18V, 12V (D6, oracle: v5)
+
+→ TC-17 New in PR 4 Search by name finds the child category Hammer
+  GET https://api.practicesoftwaretesting.com/categories/search?q=hammer [200 OK, 522B, 238ms]
+  √  Status code is 200
+  √  Hammer is found: slug hammer, parent_id of Hand Tools, no subcategories
+  √  Every found category contains "hammer" in its name
+  √  Response matches the own category schema (array of categories)
+
+→ TC-15 New in PR 4 A category that does not exist is refused with 404
+  GET https://api.practicesoftwaretesting.com/categories/tree/01M9N5E2A1JCP8R6Z5GXZZZZZZ [404 Not Found, 352B, 226ms]
+  √  Status code is 404
+  √  message is "Requested item not found" (API documentation v5: ItemNotFoundResponse)
+  √  No category is returned
+
+→ TC-16 New in PR 4 Products of a category that does not exist - empty list
+  GET https://api.practicesoftwaretesting.com/products?by_category=01M9N5E2A1JCP8R6Z5GXZZZZZZ [200 OK, 482B, 243ms]
+  √  Status code is 200 (the server does not refuse, oracle: v5)
+  √  total is 0 and data is an empty array (oracle: v5)
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                 10 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                 10 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                 38 │                  0 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 3.4s                                          │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 12.05kB (approx)                             │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 241ms [min: 175ms, max: 306ms, s.d.: 31ms] │
+└───────────────────────────────────────────────────────────────────┘

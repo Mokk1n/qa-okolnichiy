@@ -1,0 +1,133 @@
+Run: 2026-12-12 15:36, with-bugs (https://api-with-bugs.practicesoftwaretesting.com), Newman 6.2.3
+newman
+
+PR4 Variant 2 Categories and filters
+
+→ SETUP Category IDs and preconditions PRE-1, PRE-2
+  GET https://api-with-bugs.practicesoftwaretesting.com/categories/tree [200 OK, 642B, 679ms]
+  √  SETUP: status code is 200
+  √  SETUP: IDs of Hand Tools, Power Tools, Other, Hammer, Screwdriver and Drill are received
+  √  SETUP: derived id 1012 is absent from the category tree
+  ┌
+  │ 'PRE-1 (Hand Tools contains Chisels and Measures): NOT
+  │  met; Hand Tools children: Hammer, Hand Saw, Wrench, S
+  │ crewdriver, Pliers'
+  │ 'PRE-2 (Other contains Tool Belts, Storage Solutions, 
+  │ Workbench, Safety Gear, Fasteners): NOT met; Other chi
+  │ ldren: none'
+  └
+
+→ TC-10 The category tree shows roots with their children
+  GET https://api-with-bugs.practicesoftwaretesting.com/categories/tree [200 OK, 615B, 99ms]
+  √  Status code is 200
+  √  Roots Hand Tools, Power Tools and Other are present with parent_id null
+  √  Power Tools children: Grinder, Sander, Saw, Drill, each with parent_id of Power Tools
+  -  [skipped] Hand Tools children: Hammer, Hand Saw, Wrench, Screwdriver, Pliers, Chisels, Measures, each with parent_id of Hand Tools - Not run: PRE-1 is not met on this version
+  -  [skipped] Other children: Tool Belts, Storage Solutions, Workbench, Safety Gear, Fasteners, each with parent_id of Other - Not run: PRE-2 is not met on this version
+
+→ TC-09 The Hand Tools subtree contains all Hand Tools subcategories
+  ┌
+  │ 'TC-09 Not run: PRE-1 is not met on this version (Hand
+  │  Tools has no Chisels and Measures), the request is no
+  │ t sent'
+  └
+
+→ TC-14 New in PR 4 The Power Tools subtree contains only its subcategories
+  GET https://api-with-bugs.practicesoftwaretesting.com/categories/tree/2 [404 Not Found, 308B, 90ms]
+  1. Status code is 200
+  2. The category is Power Tools with parent_id null
+  3. Children include Grinder, Sander, Saw, Drill, each with parent_id of Power Tools
+  4. Response matches the own category schema
+
+→ TC-02 One checked subcategory narrows the list to its products
+  GET https://api-with-bugs.practicesoftwaretesting.com/products?by_category=3 [200 OK, 3.68kB, 102ms]
+  √  Status code is 200
+  √  total is 7 (oracle: v5)
+  √  Every product belongs to Hammer
+  √  Products are the 7 hammers of D2 (oracle: v5)
+
+→ TC-03 Two checked subcategories show the union of their products
+  GET https://api-with-bugs.practicesoftwaretesting.com/products?by_category=3,6 [200 OK, 4.59kB, 99ms]
+  √  Status code is 200
+  √  total is 9 = 7 Hammer + 2 Screwdriver (oracle: v5)
+  √  Every product belongs to Hammer or Screwdriver; both are present
+  √  Products are the D2 hammers plus Phillips Screwdriver and Mini Screwdriver (oracle: v5)
+
+→ TC-08 The child category Drill filters the product list
+  GET https://api-with-bugs.practicesoftwaretesting.com/products?by_category=11 [200 OK, 2.8kB, 99ms]
+  √  Status code is 200
+  √  total is 4 (oracle: v5)
+  √  Every product belongs to Drill
+  √  Products are Cordless Drill 20V, 24V, 18V, 12V (D6, oracle: v5)
+
+→ TC-17 New in PR 4 Search by name finds the child category Hammer
+  GET https://api-with-bugs.practicesoftwaretesting.com/categories/search?q=hammer [200 OK, 442B, 101ms]
+  √  Status code is 200
+  √  Hammer is found: slug hammer, parent_id of Hand Tools, no subcategories
+  √  Every found category contains "hammer" in its name
+  5. Response matches the own category schema (array of categories)
+
+→ TC-15 New in PR 4 A category that does not exist is refused with 404
+  GET https://api-with-bugs.practicesoftwaretesting.com/categories/tree/1012 [404 Not Found, 308B, 86ms]
+  √  Status code is 404
+  6. message is "Requested item not found" (API documentation v5: ItemNotFoundResponse)
+  √  No category is returned
+
+→ TC-16 New in PR 4 Products of a category that does not exist - empty list
+  GET https://api-with-bugs.practicesoftwaretesting.com/products?by_category=1012 [200 OK, 444B, 111ms]
+  √  Status code is 200 (the server does not refuse, oracle: v5)
+  √  total is 0 and data is an empty array (oracle: v5)
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                  9 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                  9 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                 33 │                  6 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 2.2s                                          │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 10.75kB (approx)                             │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 162ms [min: 86ms, max: 679ms, s.d.: 182ms] │
+└───────────────────────────────────────────────────────────────────┘
+
+[31m  # [39m[31m failure        [39m[31m detail                                                                                                                                                                                                                             [39m
+[90m    [39m[90m                [39m[90m                                                                                                                                                                                                                                    [39m
+ 1.  AssertionError  Status code is 200                                                                                                                                                                                                                 
+                     expected response to have status code 200 but got 404                                                                                                                                                                              
+                     at assertion:0 in test-script                                                                                                                                                                                                      
+                     inside "TC-14 New in PR 4 The Power Tools subtree contains only its subcategories"                                                                                                                                                 
+[90m    [39m[90m                [39m[90m                                                                                                                                                                                                                                    [39m
+ 2.  AssertionError  The category is Power Tools with parent_id null                                                                                                                                                                                    
+                     expected undefined to equal 'Power Tools'                                                                                                                                                                                          
+                     at assertion:1 in test-script                                                                                                                                                                                                      
+                     inside "TC-14 New in PR 4 The Power Tools subtree contains only its subcategories"                                                                                                                                                 
+[90m    [39m[90m                [39m[90m                                                                                                                                                                                                                                    [39m
+ 3.  AssertionError  Children include Grinder, Sander, Saw, Drill, each with parent_id of Power Tools                                                                                                                                                   
+                     expected [] to be a superset of [ 'Grinder', 'Sander', 'Saw', 'Drill' ]                                                                                                                                                            
+                     at assertion:2 in test-script                                                                                                                                                                                                      
+                     inside "TC-14 New in PR 4 The Power Tools subtree contains only its subcategories"                                                                                                                                                 
+[90m    [39m[90m                [39m[90m                                                                                                                                                                                                                                    [39m
+ 4.  AssertionError  Response matches the own category schema                                                                                                                                                                                           
+                     expected data to satisfy schema but found following errors:                                                                                                                                                                        
+                     data should have required property 'id', data should have required property 'name', data should have required property 'slug', data should have required property 'parent_id', data should have required property 'sub_categories' 
+                     at assertion:3 in test-script                                                                                                                                                                                                      
+                     inside "TC-14 New in PR 4 The Power Tools subtree contains only its subcategories"                                                                                                                                                 
+[90m    [39m[90m                [39m[90m                                                                                                                                                                                                                                    [39m
+ 5.  AssertionError  Response matches the own category schema (array of categories)                                                                                                                                                                     
+                     expected data to satisfy schema but found following errors:                                                                                                                                                                        
+                     data[0].id should be string, data[0].parent_id should be null, data[0].parent_id should be string, data[0].parent_id should match some schema in anyOf                                                                             
+                     at assertion:3 in test-script                                                                                                                                                                                                      
+                     inside "TC-17 New in PR 4 Search by name finds the child category Hammer"                                                                                                                                                          
+[90m    [39m[90m                [39m[90m                                                                                                                                                                                                                                    [39m
+ 6.  AssertionError  message is "Requested item not found" (API documentation v5: ItemNotFoundResponse)                                                                                                                                                 
+                     expected 'Resource not found' to equal 'Requested item not found'                                                                                                                                                                  
+                     at assertion:1 in test-script                                                                                                                                                                                                      
+                     inside "TC-15 New in PR 4 A category that does not exist is refused with 404"                                                                                                                                                      
