@@ -11,11 +11,14 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
     "newman": "^6.2.3",
     "newman-reporter-htmlextra": "^1.23.1",
-    "typescript": "^7.0.2"
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.76.0"
   },
   "directories": {
     "test": "tests"

@@ -1,0 +1,138 @@
+# PR 5, variant 2 "Categories and filters": CI with quality gates.
+# Every push: static checks first; the other jobs start only after them (needs: static).
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Static (npm ci, tsc --noEmit, ESLint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the dependencies of package-lock.json
+        run: npm ci
+      - name: Type check (strict)
+        run: npx tsc --noEmit
+      - name: ESLint
+        run: npx eslint .
+
+  requirements:
+    name: Requirements coverage (threshold 100 %)
+    needs: static
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Coverage of requirements by automated test cases
+        run: node scripts/requirements-coverage.mjs
+
+  newman:
+    name: Newman (${{ matrix.version }}, public API)
+    needs: static
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [v5, with-bugs]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the dependencies of package-lock.json
+        run: npm ci
+      - name: Run the collection on ${{ matrix.version }}
+        run: |
+          echo "Run: $(date -u '+%Y-%m-%d %H:%M') UTC, ${{ matrix.version }} (public API), Newman $(npx newman --version)"
+          npx newman run postman/PR4_variant2_categories.postman_collection.json \
+            -e postman/${{ matrix.version }}.postman_environment.json
+
+  playwright:
+    name: Playwright (${{ matrix.sprint }}, own copy)
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sprint: sprint5
+            project: v5
+          - sprint: sprint5-with-bugs
+            project: with-bugs
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- ready-made fragment of PR 5 (step 9), inserted as is ----
+      - name: Get the Toolshop source
+        uses: actions/checkout@v4
+        with:
+          repository: testsmith-io/practice-software-testing
+          ref: ae7caecb811dd8952c09d997e69be7cb946ecd44
+          path: toolshop
+      - name: Start Toolshop (${{ matrix.sprint }})
+        working-directory: toolshop
+        env:
+          SPRINT: ${{ matrix.sprint }}
+          DISABLE_LOGGING: 'true'
+        run: |
+          # sprint5-with-bugs has no set-version.js that docker-compose.yml
+          # calls; the file only writes the version label
+          [ -f "$SPRINT/UI/set-version.js" ] ||
+            echo "" > "$SPRINT/UI/set-version.js"
+          docker compose -f docker-compose.yml up -d --build
+          sleep 30
+          docker compose exec -T -u root laravel-api \
+            composer install --no-dev --optimize-autoloader \
+            --ignore-platform-req=ext-ffi
+          # composer ran as root; PHP must be able to write its caches
+          docker compose exec -T -u root laravel-api \
+            chmod -R 777 storage bootstrap/cache
+          for i in $(seq 1 30); do
+            docker compose exec -T mariadb \
+              mysqladmin ping -h localhost -u root -proot --silent && break
+            sleep 2
+          done
+          docker compose exec -T laravel-api php artisan migrate:refresh --seed
+          for i in $(seq 1 90); do
+            curl -s -o /dev/null -w '%{http_code}' http://localhost:4200 |
+              grep -q 200 && exit 0
+            sleep 5
+          done
+          docker compose logs angular-ui | tail -50
+          exit 1
+      # ---- end of the fragment ----
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the dependencies of package-lock.json
+        run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Run the end-to-end tests on the copy (${{ matrix.sprint }})
+        env:
+          BASE_URL: http://localhost:4200
+          API_URL: http://localhost:8091
+        run: |
+          echo "Run: $(date -u '+%Y-%m-%d %H:%M') UTC, ${{ matrix.sprint }} (copy, $BASE_URL), Chromium (Playwright $(npx playwright --version))"
+          npx playwright test --project=${{ matrix.project }}
+      - name: Save screenshots and traces of failed tests
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.sprint }}
+          path: test-results/
+          if-no-files-found: ignore

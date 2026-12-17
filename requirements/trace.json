@@ -1,0 +1,86 @@
+{
+  "variant": "2 Categories and filters, Practice Software Testing (Toolshop)",
+  "description": "Requirements of PR 1 with the clarifications and additions of PR 2-3, and the test cases of PR 3-5 that verify them. testCases: test case ID -> IDs of the requirements it verifies; [] = No requirement in PR 1.",
+  "threshold": 100,
+  "requirements": [
+    {
+      "id": "В-1",
+      "source": "PR 1; clarified in PR 3 (DS-2)",
+      "type": "functional",
+      "text": "The drop-down menu Categories shows the root categories Hand Tools, Power Tools and Other, without subcategories; Special Tools and Rentals are outside variant 2."
+    },
+    {
+      "id": "В-2",
+      "source": "PR 1",
+      "type": "functional",
+      "text": "Choosing a category in the menu Categories opens the page of this category with the list of its products."
+    },
+    {
+      "id": "В-3",
+      "source": "PR 1; clarified in PR 3 (DS-1)",
+      "type": "functional",
+      "text": "The filter By category on the category page shows the subcategories of this category; for Hand Tools: Hammer, Hand Saw, Wrench, Screwdriver, Pliers, Chisels, Measures."
+    },
+    {
+      "id": "В-4",
+      "source": "PR 1",
+      "type": "functional",
+      "text": "Checking a subcategory in the filter By category narrows the product list to the products of this subcategory."
+    },
+    {
+      "id": "В-5",
+      "source": "PR 1",
+      "type": "functional",
+      "text": "The filter By category on the home page shows the root categories with their subcategories."
+    },
+    {
+      "id": "Н-1",
+      "source": "PR 1",
+      "type": "non-functional (time behaviour)",
+      "text": "After a subcategory is checked, the product list is updated within the time threshold set in PR 1; measured manually with a stopwatch in PR 1."
+    },
+    {
+      "id": "Н-2",
+      "source": "PR 1",
+      "type": "non-functional (usability)",
+      "text": "Every root category of the filter By category is present in the menu Categories."
+    },
+    {
+      "id": "MR-1",
+      "source": "PR 3, missing requirement",
+      "type": "functional",
+      "text": "Checking a root category in the filter By category checks all its subcategories and shows all its products."
+    },
+    {
+      "id": "MR-2",
+      "source": "PR 3, missing requirement",
+      "type": "functional",
+      "text": "Reloading the category page (F5) resets the state of the filter By category."
+    },
+    {
+      "id": "MR-3",
+      "source": "PR 3, missing requirement",
+      "type": "functional",
+      "text": "Several checked subcategories show the union of their products; unchecking recalculates the list, and unchecking all restores the full list of the category."
+    }
+  ],
+  "testCases": {
+    "TC-01": ["В-2"],
+    "TC-02": ["В-4"],
+    "TC-03": ["MR-3"],
+    "TC-04": ["MR-1"],
+    "TC-05": ["В-1"],
+    "TC-06": ["Н-2"],
+    "TC-07": ["В-2"],
+    "TC-08": ["В-4"],
+    "TC-09": ["В-3"],
+    "TC-10": ["В-5"],
+    "TC-11": ["MR-3"],
+    "TC-12": ["MR-3"],
+    "TC-13": ["MR-2"],
+    "TC-14": ["В-3"],
+    "TC-15": [],
+    "TC-16": [],
+    "TC-17": []
+  }
+}
