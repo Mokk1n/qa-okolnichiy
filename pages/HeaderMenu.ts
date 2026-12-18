@@ -12,7 +12,7 @@ export class HeaderMenu {
   }
  
   async open(): Promise<void> {
-    await this.toggle.click();
+    this.toggle.click();
     await expect(this.items.first()).toBeVisible();
   }
  
