@@ -31,10 +31,28 @@ export class ProductList {
    * the request for products is answered and the list reports data-test="filter_completed".
    */
   async afterFilterChange(action: () => Promise<void>): Promise<string[]> {
+    return this.afterChange(action, 'filter_completed');
+  }
+
+  /** The same for a change of the sorting: the list reports data-test="sorting_completed". */
+  async afterSortChange(action: () => Promise<void>): Promise<string[]> {
+    return this.afterChange(action, 'sorting_completed');
+  }
+
+  /** Layout of the card names: computed text-align and white-space of every name on the page. */
+  async nameLayout(): Promise<{ name: string; textAlign: string; whiteSpace: string }[]> {
+    await this.read();
+    return this.names.evaluateAll(els => els.map(el => {
+      const style = getComputedStyle(el);
+      return { name: (el.textContent ?? '').trim(), textAlign: style.textAlign, whiteSpace: style.whiteSpace };
+    }));
+  }
+
+  private async afterChange(action: () => Promise<void>, state: string): Promise<string[]> {
     const response = this.page.waitForResponse(r => /\/products(\?|$)/.test(r.url()) && r.request().method() !== 'OPTIONS');
     await action();
     await response;
-    await expect(this.page.locator('[data-test="filter_completed"]')).toBeAttached();
+    await expect(this.page.locator(`[data-test="${state}"]`)).toBeAttached();
     return this.read();
   }
 }

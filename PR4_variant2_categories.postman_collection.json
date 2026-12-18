@@ -1,0 +1,645 @@
+{
+  "info": {
+    "_postman_id": "0ce3c9ae-804f-4143-bcb7-1c93fd0a1d21",
+    "name": "PR4 Variant 2 Categories and filters",
+    "description": "Practice work 4, variant 2 \"Categories and filters\". One request = one test case of PR 3 (or New in PR 4). The server address is the environment variable baseUrl; category IDs are received by the SETUP request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60467452",
+    "_collection_link": "https://go.postman.co/collection/60467452-0ce3c9ae-804f-4143-bcb7-1c93fd0a1d21?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "SETUP Category IDs and preconditions PRE-1, PRE-2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "pm.test('SETUP: status code is 200', () => pm.response.to.have.status(200));",
+              "const roots = Array.isArray(body) ? body : [];",
+              "const root = n => roots.find(c => c.name === n && c.parent_id === null);",
+              "const kid = (r, n) => ((r && r.sub_categories) || []).find(c => c.name === n);",
+              "const hand = root('Hand Tools'), power = root('Power Tools'), other = root('Other');",
+              "const ids = {",
+              "  handToolsId: hand && hand.id, powerToolsId: power && power.id, otherId: other && other.id,",
+              "  hammerId: (kid(hand, 'Hammer') || {}).id, screwdriverId: (kid(hand, 'Screwdriver') || {}).id, drillId: (kid(power, 'Drill') || {}).id,",
+              "};",
+              "pm.test('SETUP: IDs of Hand Tools, Power Tools, Other, Hammer, Screwdriver and Drill are received', () => {",
+              "  Object.keys(ids).forEach(k => pm.expect(ids[k], k).to.not.be.undefined);",
+              "});",
+              "Object.keys(ids).forEach(k => pm.collectionVariables.set(k, String(ids[k])));",
+              "",
+              "// Category id that does not exist: derived from the received ids and checked against all of them.",
+              "const all = [];",
+              "(function walk(list) { list.forEach(c => { all.push(String(c.id)); walk(c.sub_categories || []); }); })(roots);",
+              "const numeric = all.length > 0 && all.every(id => /^\\d+$/.test(id));",
+              "const missing = numeric ? String(Math.max(...all.map(Number)) + 1000) : String(ids.handToolsId).slice(0, -6) + 'ZZZZZZ';",
+              "pm.test('SETUP: derived id ' + missing + ' is absent from the category tree', () => pm.expect(all).to.not.include(missing));",
+              "pm.collectionVariables.set('missingCategoryId', missing);",
+              "",
+              "// Preconditions of the PR 3 test cases that depend on the data of the version.",
+              "const names = r => ((r && r.sub_categories) || []).map(c => c.name);",
+              "const pre1 = ['Chisels', 'Measures'].every(n => names(hand).includes(n));",
+              "const pre2 = ['Tool Belts', 'Storage Solutions', 'Workbench', 'Safety Gear', 'Fasteners'].every(n => names(other).includes(n));",
+              "pm.collectionVariables.set('pre1', String(pre1));",
+              "pm.collectionVariables.set('pre2', String(pre2));",
+              "console.log('PRE-1 (Hand Tools contains Chisels and Measures): ' + (pre1 ? 'met' : 'NOT met') + '; Hand Tools children: ' + (names(hand).join(', ') || 'none'));",
+              "console.log('PRE-2 (Other contains Tool Belts, Storage Solutions, Workbench, Safety Gear, Fasteners): ' + (pre2 ? 'met' : 'NOT met') + '; Other children: ' + (names(other).join(', ') || 'none'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/categories/tree",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "categories",
+            "tree"
+          ]
+        },
+        "description": "Not a test case. Receives the category IDs by request, derives an id that does not exist and checks the preconditions PRE-1 and PRE-2 once per run."
+      },
+      "response": []
+    },
+    {
+      "name": "TC-10 The category tree shows roots with their children",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const pre1 = pm.collectionVariables.get('pre1') === 'true';",
+              "const pre2 = pm.collectionVariables.get('pre2') === 'true';",
+              "const roots = Array.isArray(body) ? body : [];",
+              "const root = n => roots.find(c => c.name === n && c.parent_id === null);",
+              "const childrenOf = (rootName, expected) => () => {",
+              "  const r = root(rootName);",
+              "  pm.expect(r, rootName).to.be.an('object');",
+              "  const kids = r.sub_categories || [];",
+              "  pm.expect(kids.map(c => c.name)).to.include.members(expected);",
+              "  kids.forEach(c => pm.expect(String(c.parent_id), c.name + '.parent_id').to.equal(String(r.id)));",
+              "};",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Roots Hand Tools, Power Tools and Other are present with parent_id null', () => {",
+              "  ['Hand Tools', 'Power Tools', 'Other'].forEach(n => pm.expect(root(n), n).to.be.an('object'));",
+              "});",
+              "pm.test('Power Tools children: Grinder, Sander, Saw, Drill, each with parent_id of Power Tools',",
+              "  childrenOf('Power Tools', ['Grinder', 'Sander', 'Saw', 'Drill']));",
+              "const handName = 'Hand Tools children: Hammer, Hand Saw, Wrench, Screwdriver, Pliers, Chisels, Measures, each with parent_id of Hand Tools';",
+              "if (pre1) pm.test(handName, childrenOf('Hand Tools', ['Hammer', 'Hand Saw', 'Wrench', 'Screwdriver', 'Pliers', 'Chisels', 'Measures']));",
+              "else pm.test.skip(handName + ' - Not run: PRE-1 is not met on this version', () => {});",
+              "const otherName = 'Other children: Tool Belts, Storage Solutions, Workbench, Safety Gear, Fasteners, each with parent_id of Other';",
+              "if (pre2) pm.test(otherName, childrenOf('Other', ['Tool Belts', 'Storage Solutions', 'Workbench', 'Safety Gear', 'Fasteners']));",
+              "else pm.test.skip(otherName + ' - Not run: PRE-2 is not met on this version', () => {});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/categories/tree",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "categories",
+            "tree"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-09 The Hand Tools subtree contains all Hand Tools subcategories",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.collectionVariables.get('pre1') !== 'true') {",
+              "  console.log('TC-09 Not run: PRE-1 is not met on this version (Hand Tools has no Chisels and Measures), the request is not sent');",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const schema = JSON.parse(pm.collectionVariables.get('categorySchema'));",
+              "const handId = pm.collectionVariables.get('handToolsId');",
+              "const kids = (body && body.sub_categories) || [];",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('The category is Hand Tools with parent_id null', () => {",
+              "  pm.expect(body && body.name).to.equal('Hand Tools');",
+              "  pm.expect(body && body.parent_id).to.equal(null);",
+              "});",
+              "pm.test('Children include Hammer, Hand Saw, Wrench, Screwdriver, Pliers, Chisels, Measures', () => {",
+              "  pm.expect(kids.map(c => c.name)).to.include.members(['Hammer', 'Hand Saw', 'Wrench', 'Screwdriver', 'Pliers', 'Chisels', 'Measures']);",
+              "});",
+              "pm.test('Every child has parent_id of Hand Tools; no children of Power Tools or Other', () => {",
+              "  pm.expect(kids.length).to.be.above(0);",
+              "  kids.forEach(c => pm.expect(String(c.parent_id), c.name).to.equal(handId));",
+              "  pm.expect(kids.map(c => c.name)).to.not.include.any.members(['Grinder', 'Sander', 'Saw', 'Drill', 'Tool Belts', 'Storage Solutions', 'Workbench', 'Safety Gear', 'Fasteners']);",
+              "});",
+              "pm.test('Response matches the own category schema', () => pm.response.to.have.jsonSchema(schema));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/categories/tree/{{handToolsId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "categories",
+            "tree",
+            "{{handToolsId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-14 New in PR 4 The Power Tools subtree contains only its subcategories",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const schema = JSON.parse(pm.collectionVariables.get('categorySchema'));",
+              "const powerId = pm.collectionVariables.get('powerToolsId');",
+              "const kids = (body && body.sub_categories) || [];",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('The category is Power Tools with parent_id null', () => {",
+              "  pm.expect(body && body.name).to.equal('Power Tools');",
+              "  pm.expect(body && body.parent_id).to.equal(null);",
+              "});",
+              "pm.test('Children include Grinder, Sander, Saw, Drill, each with parent_id of Power Tools', () => {",
+              "  pm.expect(kids.map(c => c.name)).to.include.members(['Grinder', 'Sander', 'Saw', 'Drill']);",
+              "  kids.forEach(c => pm.expect(String(c.parent_id), c.name).to.equal(powerId));",
+              "});",
+              "pm.test('Response matches the own category schema', () => pm.response.to.have.jsonSchema(schema));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/categories/tree/{{powerToolsId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "categories",
+            "tree",
+            "{{powerToolsId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-02 One checked subcategory narrows the list to its products",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const hammerId = pm.collectionVariables.get('hammerId');",
+              "const items = (body && Array.isArray(body.data)) ? body.data : [];",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('total is 7 (oracle: v5)', () => pm.expect(body && body.total).to.equal(7));",
+              "pm.test('Every product belongs to Hammer', () => {",
+              "  pm.expect(items.length).to.be.above(0);",
+              "  items.forEach(p => { pm.expect(String(p.category && p.category.id), p.name).to.equal(hammerId); pm.expect(p.category.name).to.equal('Hammer'); });",
+              "});",
+              "pm.test('Products are the 7 hammers of D2 (oracle: v5)', () => {",
+              "  pm.expect(items.map(p => p.name)).to.have.members(['Claw Hammer with Shock Reduction Grip', 'Hammer', 'Claw Hammer', 'Thor Hammer',",
+              "    'Sledgehammer', 'Claw Hammer with Fiberglass Handle', 'Court Hammer']);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/products?by_category={{hammerId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "by_category",
+              "value": "{{hammerId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-03 Two checked subcategories show the union of their products",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const hammerId = pm.collectionVariables.get('hammerId');",
+              "const screwId = pm.collectionVariables.get('screwdriverId');",
+              "const items = (body && Array.isArray(body.data)) ? body.data : [];",
+              "const count = id => items.filter(p => String(p.category && p.category.id) === id).length;",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('total is 9 = 7 Hammer + 2 Screwdriver (oracle: v5)', () => pm.expect(body && body.total).to.equal(9));",
+              "pm.test('Every product belongs to Hammer or Screwdriver; both are present', () => {",
+              "  items.forEach(p => pm.expect([hammerId, screwId], p.name).to.include(String(p.category && p.category.id)));",
+              "  pm.expect(count(hammerId), 'Hammer').to.equal(7);",
+              "  pm.expect(count(screwId), 'Screwdriver').to.equal(2);",
+              "});",
+              "pm.test('Products are the D2 hammers plus Phillips Screwdriver and Mini Screwdriver (oracle: v5)', () => {",
+              "  pm.expect(items.map(p => p.name)).to.have.members(['Claw Hammer with Shock Reduction Grip', 'Hammer', 'Claw Hammer', 'Thor Hammer',",
+              "    'Sledgehammer', 'Claw Hammer with Fiberglass Handle', 'Court Hammer', 'Phillips Screwdriver', 'Mini Screwdriver']);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/products?by_category={{hammerId}},{{screwdriverId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "by_category",
+              "value": "{{hammerId}},{{screwdriverId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-08 The child category Drill filters the product list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const drillId = pm.collectionVariables.get('drillId');",
+              "const items = (body && Array.isArray(body.data)) ? body.data : [];",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('total is 4 (oracle: v5)', () => pm.expect(body && body.total).to.equal(4));",
+              "pm.test('Every product belongs to Drill', () => {",
+              "  pm.expect(items.length).to.be.above(0);",
+              "  items.forEach(p => pm.expect(String(p.category && p.category.id), p.name).to.equal(drillId));",
+              "});",
+              "pm.test('Products are Cordless Drill 20V, 24V, 18V, 12V (D6, oracle: v5)', () => {",
+              "  pm.expect(items.map(p => p.name)).to.have.members(['Cordless Drill 20V', 'Cordless Drill 24V', 'Cordless Drill 18V', 'Cordless Drill 12V']);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/products?by_category={{drillId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "by_category",
+              "value": "{{drillId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-17 New in PR 4 Search by name finds the child category Hammer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const def = JSON.parse(pm.collectionVariables.get('categorySchema'));",
+              "const arraySchema = { $schema: def.$schema, type: 'array', minItems: 1, items: { $ref: '#/definitions/category' }, definitions: def.definitions };",
+              "const handId = pm.collectionVariables.get('handToolsId');",
+              "const list = Array.isArray(body) ? body : [];",
+              "const hammer = list.find(c => c.name === 'Hammer');",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Hammer is found: slug hammer, parent_id of Hand Tools, no subcategories', () => {",
+              "  pm.expect(hammer, 'Hammer').to.be.an('object');",
+              "  pm.expect(hammer.slug).to.equal('hammer');",
+              "  pm.expect(String(hammer.parent_id)).to.equal(handId);",
+              "  pm.expect(hammer.sub_categories).to.be.an('array').that.is.empty;",
+              "});",
+              "pm.test('Every found category contains \"hammer\" in its name', () => {",
+              "  list.forEach(c => pm.expect(c.name.toLowerCase()).to.include('hammer'));",
+              "});",
+              "pm.test('Response matches the own category schema (array of categories)', () => pm.response.to.have.jsonSchema(arraySchema));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/categories/search?q=hammer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "categories",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "hammer"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-15 New in PR 4 A category that does not exist is refused with 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
+              "pm.test('message is \"Requested item not found\" (API documentation v5: ItemNotFoundResponse)', () => {",
+              "  pm.expect(body && body.message).to.equal('Requested item not found');",
+              "});",
+              "pm.test('No category is returned', () => pm.expect(body).to.not.have.property('id'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/categories/tree/{{missingCategoryId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "categories",
+            "tree",
+            "{{missingCategoryId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-16 New in PR 4 Products of a category that does not exist - empty list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "pm.test('Status code is 200 (the server does not refuse, oracle: v5)', () => pm.response.to.have.status(200));",
+              "pm.test('total is 0 and data is an empty array (oracle: v5)', () => {",
+              "  pm.expect(body && body.total).to.equal(0);",
+              "  pm.expect(body && body.data).to.be.an('array').that.is.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/products?by_category={{missingCategoryId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "by_category",
+              "value": "{{missingCategoryId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-23 New in PR 5 Products of a category do not reveal the amount in stock",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "",
+              "const hammerId = pm.collectionVariables.get('hammerId');",
+              "const items = (body && Array.isArray(body.data)) ? body.data : [];",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('total is 7 (oracle: v5)', () => pm.expect(body && body.total).to.equal(7));",
+              "pm.test('Every product belongs to Hammer', () => {",
+              "  pm.expect(items.length).to.be.above(0);",
+              "  items.forEach(p => { pm.expect(String(p.category && p.category.id), p.name).to.equal(hammerId); pm.expect(p.category.name).to.equal('Hammer'); });",
+              "});",
+              "pm.test('Products are the 7 hammers of D2 (oracle: v5)', () => {",
+              "  pm.expect(items.map(p => p.name)).to.have.members(['Claw Hammer with Shock Reduction Grip', 'Hammer', 'Claw Hammer', 'Thor Hammer',",
+              "    'Sledgehammer', 'Claw Hammer with Fiberglass Handle', 'Court Hammer']);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/products?by_category={{hammerId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "by_category",
+              "value": "{{hammerId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "categorySchema",
+      "value": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"title\":\"Toolshop category with subcategories (built from the v5 response of GET /categories/tree/{id}, 2026-11-22)\",\"$ref\":\"#/definitions/category\",\"definitions\":{\"category\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"slug\",\"parent_id\",\"sub_categories\"],\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[0-9A-HJKMNP-TV-Z]{26}$\"},\"name\":{\"type\":\"string\",\"minLength\":1},\"slug\":{\"type\":\"string\",\"minLength\":1},\"parent_id\":{\"anyOf\":[{\"type\":\"null\"},{\"type\":\"string\",\"pattern\":\"^[0-9A-HJKMNP-TV-Z]{26}$\"}]},\"sub_categories\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/definitions/category\"}}}}}}"
+    },
+    {
+      "key": "handToolsId",
+      "value": ""
+    },
+    {
+      "key": "powerToolsId",
+      "value": ""
+    },
+    {
+      "key": "otherId",
+      "value": ""
+    },
+    {
+      "key": "hammerId",
+      "value": ""
+    },
+    {
+      "key": "screwdriverId",
+      "value": ""
+    },
+    {
+      "key": "drillId",
+      "value": ""
+    },
+    {
+      "key": "missingCategoryId",
+      "value": ""
+    },
+    {
+      "key": "pre1",
+      "value": ""
+    },
+    {
+      "key": "pre2",
+      "value": ""
+    }
+  ]
+}
