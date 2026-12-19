@@ -254,19 +254,44 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "// TC-02 One checked subcategory narrows the list to its products (changed in PR 5)",
+              "// The public v5 is shared: other users add products to Hammer (e.g. \"Test Hammer ...\").",
+              "// The test reads all pages and checks the 7 hammers of D2 as a subset, not an exact list.",
+              "const D2_HAMMERS = ['Claw Hammer with Shock Reduction Grip', 'Hammer', 'Claw Hammer', 'Thor Hammer',",
+              "  'Sledgehammer', 'Claw Hammer with Fiberglass Handle', 'Court Hammer'];",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "const base = url.split('/products')[0];",
+              "const ids = decodeURIComponent(url.split('by_category=')[1].split('&')[0]).split(',');",
+              "const catId = (p) => String(p.category ? p.category.id : p.category_id);",
+              "const first = pm.response.json();",
               "",
-              "const hammerId = pm.collectionVariables.get('hammerId');",
-              "const items = (body && Array.isArray(body.data)) ? body.data : [];",
               "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('total is 7 (oracle: v5)', () => pm.expect(body && body.total).to.equal(7));",
-              "pm.test('Every product belongs to Hammer', () => {",
-              "  pm.expect(items.length).to.be.above(0);",
-              "  items.forEach(p => { pm.expect(String(p.category && p.category.id), p.name).to.equal(hammerId); pm.expect(p.category.name).to.equal('Hammer'); });",
-              "});",
-              "pm.test('Products are the 7 hammers of D2 (oracle: v5)', () => {",
-              "  pm.expect(items.map(p => p.name)).to.have.members(['Claw Hammer with Shock Reduction Grip', 'Hammer', 'Claw Hammer', 'Thor Hammer',",
-              "    'Sledgehammer', 'Claw Hammer with Fiberglass Handle', 'Court Hammer']);",
+              "",
+              "function collectAllPages(body, done) {",
+              "  const all = body.data.slice();",
+              "  const last = body.last_page || 1;",
+              "  let left = last - 1;",
+              "  if (left <= 0) return done(all);",
+              "  for (let page = 2; page <= last; page++) {",
+              "    pm.sendRequest(`${base}/products?by_category=${ids.join(',')}&page=${page}`, (err, res) => {",
+              "      if (!err) all.push(...res.json().data);",
+              "      left -= 1;",
+              "      if (left === 0) done(all);",
+              "    });",
+              "  }",
+              "}",
+              "",
+              "collectAllPages(first, (all) => {",
+              "  pm.test('total is at least 7 and equals the number of products on all pages (oracle: v5)', () => {",
+              "    pm.expect(first.total).to.be.at.least(7);",
+              "    pm.expect(all.length).to.equal(first.total);",
+              "  });",
+              "  pm.test('Every product on all pages belongs to Hammer', () => {",
+              "    all.forEach((p) => pm.expect(catId(p), p.name).to.equal(ids[0]));",
+              "  });",
+              "  pm.test('All 7 hammers of D2 are present (oracle: v5)', () => {",
+              "    pm.expect(all.map((p) => p.name)).to.include.members(D2_HAMMERS);",
+              "  });",
               "});"
             ]
           }
@@ -306,23 +331,57 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "// TC-03 Two checked subcategories show the union of their products (changed in PR 5)",
+              "// The public v5 is shared: other users add products to Hammer (e.g. \"Test Hammer ...\").",
+              "// Oracle of the union: the totals of the two categories requested separately.",
+              "const D2_PRODUCTS = ['Claw Hammer with Shock Reduction Grip', 'Hammer', 'Claw Hammer', 'Thor Hammer',",
+              "  'Sledgehammer', 'Claw Hammer with Fiberglass Handle', 'Court Hammer',",
+              "  'Phillips Screwdriver', 'Mini Screwdriver'];",
+              "const url = pm.variables.replaceIn(pm.request.url.toString());",
+              "const base = url.split('/products')[0];",
+              "const ids = decodeURIComponent(url.split('by_category=')[1].split('&')[0]).split(',');",
+              "const catId = (p) => String(p.category ? p.category.id : p.category_id);",
+              "const first = pm.response.json();",
               "",
-              "const hammerId = pm.collectionVariables.get('hammerId');",
-              "const screwId = pm.collectionVariables.get('screwdriverId');",
-              "const items = (body && Array.isArray(body.data)) ? body.data : [];",
-              "const count = id => items.filter(p => String(p.category && p.category.id) === id).length;",
               "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
-              "pm.test('total is 9 = 7 Hammer + 2 Screwdriver (oracle: v5)', () => pm.expect(body && body.total).to.equal(9));",
-              "pm.test('Every product belongs to Hammer or Screwdriver; both are present', () => {",
-              "  items.forEach(p => pm.expect([hammerId, screwId], p.name).to.include(String(p.category && p.category.id)));",
-              "  pm.expect(count(hammerId), 'Hammer').to.equal(7);",
-              "  pm.expect(count(screwId), 'Screwdriver').to.equal(2);",
+              "",
+              "function collectAllPages(body, done) {",
+              "  const all = body.data.slice();",
+              "  const last = body.last_page || 1;",
+              "  let left = last - 1;",
+              "  if (left <= 0) return done(all);",
+              "  for (let page = 2; page <= last; page++) {",
+              "    pm.sendRequest(`${base}/products?by_category=${ids.join(',')}&page=${page}`, (err, res) => {",
+              "      if (!err) all.push(...res.json().data);",
+              "      left -= 1;",
+              "      if (left === 0) done(all);",
+              "    });",
+              "  }",
+              "}",
+              "",
+              "collectAllPages(first, (all) => {",
+              "  const totals = {};",
+              "  let pending = ids.length;",
+              "  ids.forEach((id) => pm.sendRequest(`${base}/products?by_category=${id}`, (err, res) => {",
+              "    totals[id] = err ? NaN : res.json().total;",
+              "    pending -= 1;",
+              "    if (pending === 0) check(all, totals);",
+              "  }));",
               "});",
-              "pm.test('Products are the D2 hammers plus Phillips Screwdriver and Mini Screwdriver (oracle: v5)', () => {",
-              "  pm.expect(items.map(p => p.name)).to.have.members(['Claw Hammer with Shock Reduction Grip', 'Hammer', 'Claw Hammer', 'Thor Hammer',",
-              "    'Sledgehammer', 'Claw Hammer with Fiberglass Handle', 'Court Hammer', 'Phillips Screwdriver', 'Mini Screwdriver']);",
-              "});"
+              "",
+              "function check(all, totals) {",
+              "  pm.test('total equals the total of Hammer plus the total of Screwdriver (union; oracle: separate requests)', () => {",
+              "    pm.expect(first.total).to.equal(ids.reduce((sum, id) => sum + totals[id], 0));",
+              "    pm.expect(all.length).to.equal(first.total);",
+              "  });",
+              "  pm.test('Every product belongs to Hammer or Screwdriver; both are present', () => {",
+              "    all.forEach((p) => pm.expect(ids, p.name).to.include(catId(p)));",
+              "    ids.forEach((id) => pm.expect(all.map(catId), `category ${id}`).to.include(id));",
+              "  });",
+              "  pm.test('The D2 hammers plus Phillips Screwdriver and Mini Screwdriver are present (oracle: v5)', () => {",
+              "    pm.expect(all.map((p) => p.name)).to.include.members(D2_PRODUCTS);",
+              "  });",
+              "}"
             ]
           }
         }
@@ -541,6 +600,53 @@
             {
               "key": "by_category",
               "value": "{{missingCategoryId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-23 New in PR 5 Products of a category do not reveal the amount in stock",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// GET {{baseUrl}}/products?by_category={{hammerId}}",
+              "// Seeded defect #75 of with-bugs: the products API reveals the amount in stock (it should be shown only to admins).",
+              "const body = (() => { try { return pm.response.json(); } catch (e) { return null; } })();",
+              "const items = (body && Array.isArray(body.data)) ? body.data : [];",
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('No product reveals the amount in stock: no field stock (oracle: v5)', () => {",
+              "    pm.expect(items.length, 'products of Hammer').to.be.above(0);",
+              "    items.forEach(p => pm.expect(p, p.name).to.not.have.property('stock'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/products?by_category={{hammerId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "products"
+          ],
+          "query": [
+            {
+              "key": "by_category",
+              "value": "{{hammerId}}"
             }
           ]
         }
