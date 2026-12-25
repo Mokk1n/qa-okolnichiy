@@ -10,6 +10,11 @@ export default tseslint.config(
     languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
   },
   {
+    // PR 6: the k6 scripts run in k6, which provides these globals.
+    files: ['k6/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly', __ITER: 'readonly', console: 'readonly' } },
+  },
+  {
     files: ['**/*.ts'],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },

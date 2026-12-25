@@ -1,6 +1,6 @@
 {
   "variant": "2 Categories and filters, Practice Software Testing (Toolshop)",
-  "description": "Requirements of PR 1 with the clarifications and additions of PR 2-3, and the test cases of PR 3-5 that verify them. testCases: test case ID -> IDs of the requirements it verifies; [] = No requirement in PR 1.",
+  "description": "Requirements of PR 1 with the clarifications and additions of PR 2-3, and the test cases of PR 3-6 that verify them. testCases: test case ID -> IDs of the requirements it verifies; [] = No requirement in PR 1.",
   "threshold": 100,
   "requirements": [
     {
@@ -88,6 +88,7 @@
     "TC-21": [],
     "TC-22": [],
     "TC-23": [],
-    "TC-24": []
+    "TC-24": [],
+    "TC-25": ["В-3"]
   }
 }
